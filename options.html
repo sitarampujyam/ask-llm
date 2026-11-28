@@ -56,6 +56,22 @@
     </section>
 
 
+    <section class="card glass" aria-labelledby="hUpd">
+      <h2 id="hUpd">Updates</h2>
+      <div class="row action">
+        <span class="txt">
+          <span class="ttl">Version <span id="curVer"></span></span>
+          <span class="desc" id="updMsg">Checks GitHub only when you click.</span>
+        </span>
+        <button id="checkUpd" class="pill">Check for updates</button>
+      </div>
+      <div id="updSteps" class="steps" hidden>
+        <div class="step"><span class="num">1</span><span class="desc">Double-click <b>Update.command</b> in the Ask LLM folder (the one you loaded). It downloads the new version into that folder.</span></div>
+        <div class="step"><span class="num">2</span><span class="desc">Then click <b>Update now</b>. Chrome reloads the extension with the new files, and your settings stay. If nothing happens, press the reload arrow on Ask LLM's card in chrome://extensions.</span>
+          <button id="applyUpd" class="pill primary">Update now</button></div>
+      </div>
+    </section>
+
     <p class="foot">Nothing is sent anywhere until you press send in the chat. No analytics, no tracking.</p>
   </main>
   <div id="saved" class="glass" role="status">Saved</div>

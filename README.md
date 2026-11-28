@@ -16,10 +16,12 @@ You write your question and press send yourself. The extension never sends anyth
 
 It also comes with its own PDF reader, because Chrome's built-in one can't talk to extensions.
 
-## What's new in 2.0
+## What's new in 2.2
 
-New chats (Claude, ChatGPT and Gemini next to DeepSeek), a liquid-glass side panel and options page, and fixes for
-snapshots in Claude and cookie banners. The full list is in [CHANGELOG.md](CHANGELOG.md).
+Two-click updates: a **Check for updates** button in Options, and an **Update.command** file that fetches the latest
+version. Also, the Ask button now works on the chat websites themselves when they're open in a normal tab. Version 2.0 added Claude,
+ChatGPT and Gemini, a liquid-glass side panel and options page, and fixes for snapshots in Claude and cookie banners.
+The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ## How it works, and what it costs you
 
@@ -52,7 +54,17 @@ You don't need the Chrome Web Store or any coding. It takes about a minute.
 
 Needs Chrome 114 or newer. Other Chromium browsers (Edge, Brave, Arc) should work the same way, but I've only tested Chrome.
 
-To update later, replace the folder with the new download and press the reload arrow on the extension's card.
+### Updating (two clicks)
+
+1. Double-click **Update.command** in the extension folder. It downloads the latest version from GitHub into that same folder.
+   The very first time, macOS may say it can't check the file because it came from the internet: right-click it, choose
+   **Open**, then **Open** again. After that a double-click is enough. (On Linux run `bash Update.command`. On Windows,
+   download the ZIP again and copy it over the folder.)
+2. Open the extension's **Options** and click **Update now**. Chrome reloads the extension with the new files. If nothing
+   happens, press the reload arrow on the extension's card in `chrome://extensions`.
+
+Your settings, saved PDF positions and chat sign-ins are kept. To see whether there's a new version first, click
+**Check for updates** in Options.
 
 ## How to use it
 
@@ -133,6 +145,9 @@ To update later, replace the folder with the new download and press the reload a
 Selected text, the page title and the link only ever go into the chat's message box on your own screen. They leave your
 browser when you press send, not before, and then they go to that chat's company, the same as typing it yourself. There is
 no analytics, no tracking and no server of mine. The only network traffic is the PDF you open and the chat site itself.
+
+The one exception is **Check for updates** in Options: when you click it, the extension asks GitHub for the latest
+version number. It never checks on its own.
 
 Reading position and settings are stored in your browser. Options has a switch to stop remembering positions and a button to wipe them.
 

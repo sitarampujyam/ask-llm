@@ -93,3 +93,17 @@ input[role="switch"]:focus-visible, .pill:focus-visible { outline: 2px solid var
 #saved.on { opacity: 1; transform: translateX(-50%) scale(1); }
 
 @media (prefers-reduced-motion: reduce) { input[role="switch"]::before, .pill, #saved { transition: none; } }
+
+/* updates card */
+.pill.primary { background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 0 14px hsl(calc(223deg + var(--hs)) 100% 70% / .3); }
+.pill.primary:hover { background: var(--accent); filter: brightness(1.06); }
+.pill:disabled { opacity: .55; cursor: default; }
+.steps { padding: 2px 14px 12px; display: flex; flex-direction: column; gap: 10px; }
+.steps[hidden] { display: none; }
+.step { display: flex; align-items: center; gap: 12px; }
+.step .desc { flex: 1; }
+.step b { color: var(--fg); font-weight: 600; }
+.num { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12.5px; font-weight: 700;
+  background: var(--hover); box-shadow: 0 0 0 1px var(--line); }
+#updMsg.good { color: hsl(calc(145deg) 55% 45%); }
+#updMsg.new { color: var(--accent); font-weight: 600; }
