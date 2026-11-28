@@ -106,6 +106,8 @@ Your settings, saved PDF positions and chat sign-ins are kept. To see whether th
 
 **PDF reader**
 - Continuous scrolling, page counter, jump to page by typing a number.
+- Text selection that doesn't jump: dragging across a line selects that line, not whole paragraphs, even when the mouse
+  drifts into the gap between lines, the margin or a column gutter.
 - Zoom with the buttons, a typed percentage, `Ctrl`/`Cmd` plus `+`, `-`, `0`, pinch or `Ctrl`+scroll. Fit to page or fit to width.
 - Rotate pages.
 - Thumbnail panel on the left that follows your scrolling.

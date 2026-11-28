@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.1
+
+**Text selection in PDFs that doesn't jump**
+- Dragging across a line no longer grabs whole paragraphs when the mouse passes over a gap: the space between lines,
+  the margin past the end of a line, the gap between paragraphs, or the gutter between columns. This uses the same fix
+  as pdf.js's own viewer.
+- Line lock: while the mouse stays close to the line you started on, the selection stays on that line, even if your
+  hand drifts a little up or down. Move clearly onto another line and it follows normally.
+- Highlighting with the pen tool gets the same improvement.
+
 ## 2.2.0
 
 **Updates in two clicks**

@@ -398,6 +398,7 @@ async function layers(p, viewport, textDiv, annDiv, token) {
   try {
     const tl = new pdfjsLib.TextLayer({ textContentSource: p.proxy.streamTextContent(), container: textDiv, viewport });
     await tl.render();
+    if (p.token === token) bindTextSelection(textDiv);
   } catch (e) { if (p.token === token) console.debug('text layer skipped', p.num, e); }
   if (p.token !== token) return;
   mountEditor(p, viewport, textDiv, annDiv);              // highlights, drawings and text boxes sit on top
@@ -407,6 +408,127 @@ async function layers(p, viewport, textDiv, annDiv, token) {
     const layer = new pdfjsLib.AnnotationLayer({ div: annDiv, accessibilityManager: null, annotationCanvasMap: null, annotationEditorUIManager: null, page: p.proxy, viewport: viewport.clone({ dontFlip: true }), structTreeLayer: null });
     await layer.render({ annotations, imageResourcesPath: '', renderForms: false, linkService, downloadManager: null, annotationStorage: pdf.annotationStorage, enableScripting: false, hasJSActions: false, fieldObjectsPromise: null, annotationCanvasMap: null, accessibilityManager: null });
   } catch (e) { console.debug('annotations skipped', e); }
+}
+
+/* ---------- text selection that doesn't jump ----------
+   Between lines, past the end of a line, or in a column gutter there is no text under the mouse. Chrome then
+   aims the selection at the end of the whole text layer and grabs every line in between. pdf.js's own viewer
+   fixes this with an invisible end marker (.endOfContent) that it keeps right next to the text being selected,
+   so a gap can only extend the selection to the end of the current run of text. This is a port of that fix
+   (pdf.js web/text_layer_builder.js); the CSS for it is already in lib/textlayer.css. */
+const textLayers = new Map();   // .textLayer div -> its .endOfContent marker
+function bindTextSelection(textDiv) {
+  const end = document.createElement('div');
+  end.className = 'endOfContent';
+  textDiv.append(end);
+  textDiv.addEventListener('mousedown', () => textDiv.classList.add('selecting'));
+  textLayers.set(textDiv, end);
+  enableSelectionListener();
+}
+let selectionListenerOn = false;
+function enableSelectionListener() {
+  if (selectionListenerOn) return;
+  selectionListenerOn = true;
+  const reset = (end, layer) => {           // put the marker back at the end, full size again
+    layer.append(end);
+    end.style.width = ''; end.style.height = '';
+    layer.classList.remove('selecting');
+  };
+  const prune = () => { for (const layer of textLayers.keys()) if (!layer.isConnected) textLayers.delete(layer); };   // pages re-render
+  let pointerDown = false, prevRange = null;
+  document.addEventListener('pointerdown', () => { pointerDown = true; });
+  document.addEventListener('pointerup', () => { pointerDown = false; prune(); textLayers.forEach(reset); });
+  window.addEventListener('blur', () => { pointerDown = false; textLayers.forEach(reset); });
+  document.addEventListener('keyup', () => { if (!pointerDown) textLayers.forEach(reset); });
+  document.addEventListener('selectionchange', () => {
+    const sel = document.getSelection();
+    if (!sel || sel.rangeCount === 0) { textLayers.forEach(reset); prevRange = null; return; }
+    const active = new Set();
+    for (let i = 0; i < sel.rangeCount; i++) {
+      const range = sel.getRangeAt(i);
+      for (const layer of textLayers.keys()) if (!active.has(layer) && range.intersectsNode(layer)) active.add(layer);
+    }
+    for (const [layer, end] of textLayers) {
+      if (active.has(layer)) layer.classList.add('selecting'); else reset(end, layer);
+    }
+    // Move the marker to just after (or before, when the start is being dragged) the text under the selection's moving end.
+    const range = sel.getRangeAt(0);
+    const modifyStart = prevRange && (range.compareBoundaryPoints(Range.END_TO_END, prevRange) === 0 ||
+                                      range.compareBoundaryPoints(Range.START_TO_END, prevRange) === 0);
+    let anchor = modifyStart ? range.startContainer : range.endContainer;
+    if (anchor.nodeType === Node.TEXT_NODE) anchor = anchor.parentNode;
+    if (!modifyStart && range.endOffset === 0) {
+      do {
+        while (anchor && !anchor.previousSibling) anchor = anchor.parentNode;
+        if (!anchor) break;
+        anchor = anchor.previousSibling;
+      } while (!anchor.childNodes.length);
+    }
+    const layer = anchor && anchor.parentElement && anchor.parentElement.closest('.textLayer');
+    const end = layer && textLayers.get(layer);
+    if (end) {
+      end.style.width = layer.style.width;
+      end.style.height = layer.style.height;
+      anchor.parentElement.insertBefore(end, modifyStart ? anchor : anchor.nextSibling);
+    }
+    prevRange = range.cloneRange();
+  });
+  enableLineLock();
+}
+
+/* Line lock: dragging along a line usually drifts a little up or down, onto the letters of the next line, and
+   the selection jumps a line. While the pointer stays within ~3/4 of a line height of where the drag started,
+   keep the moving end on the starting line. Moving clearly onto another line releases it until the next drag. */
+function enableLineLock() {
+  let lock = null;                 // { y, h, x } while a text drag is still within its starting line
+  let applying = false;
+  const caretAt = (x, y) => {
+    if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(x, y); return p && { node: p.offsetNode, offset: p.offset }; }
+    const r = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y); return r && { node: r.startContainer, offset: r.startOffset };
+  };
+  // The text run on the starting line nearest the pointer, and its start or end depending on the side.
+  const lineEnd = ({ x, y, h, layer }) => {
+    if (!layer || !layer.isConnected) return null;
+    let best = null, bestD = Infinity;
+    for (const sp of layer.querySelectorAll('span:not(.markedContent)')) {
+      const t = sp.firstChild;
+      if (!t || t.nodeType !== Node.TEXT_NODE || !t.length) continue;
+      const r = sp.getBoundingClientRect();
+      if (Math.abs(r.top + r.height / 2 - y) > h / 2) continue;
+      const d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      if (d < bestD) { bestD = d; best = { node: t, offset: x <= r.left ? 0 : t.length }; }
+    }
+    return best;
+  };
+  document.addEventListener('pointerdown', (e) => {
+    lock = null;
+    if (e.button !== 0 || e.detail > 1) return;                       // not for double/triple clicks
+    const span = e.target.closest && e.target.closest('.textLayer span:not(.markedContent)');
+    if (!span) return;
+    const r = span.getBoundingClientRect();
+    if (r.height < 2) return;
+    lock = { y: r.top + r.height / 2, h: r.height, x: e.clientX, layer: span.closest('.textLayer') };
+  }, true);
+  document.addEventListener('pointermove', (e) => {
+    if (!lock || !(e.buttons & 1)) return;
+    lock.x = e.clientX;
+    if (Math.abs(e.clientY - lock.y) > lock.h * 0.75) lock = null;   // clearly on another line: normal selection from here on
+  }, true);
+  document.addEventListener('pointerup', () => { lock = null; }, true);
+  document.addEventListener('selectionchange', () => {
+    if (!lock || applying) return;
+    const sel = document.getSelection();
+    if (!sel || !sel.rangeCount || !sel.focusNode) return;
+    let pos = caretAt(lock.x, lock.y);
+    if (!pos || pos.node.nodeType !== Node.TEXT_NODE || !pos.node.parentElement || pos.node.parentElement.closest('.textLayer') !== lock.layer) {
+      pos = lineEnd(lock);            // pointer is off the text (margin, gutter, outside the page): snap to the line's nearer end
+      if (!pos) return;
+    }
+    if (sel.focusNode === pos.node && sel.focusOffset === pos.offset) return;
+    applying = true;
+    try { sel.extend(pos.node, pos.offset); } catch {}
+    applying = false;
+  });
 }
 
 let updT = 0;
